@@ -1513,6 +1513,90 @@ a {
 }
 
 /* ============================================
+   DASHBOARD GRADIENT UTILITIES
+   ============================================ */
+
+.gradient-bg-page {
+  background: linear-gradient(to bottom right, #f8fafc, rgba(239, 246, 255, 0.3), rgba(243, 232, 255, 0.2));
+}
+
+.gradient-bg-admin-page {
+  background: linear-gradient(to bottom right, #f8fafc, rgba(239, 246, 255, 0.3), rgba(238, 242, 255, 0.2));
+}
+
+.gradient-stat-blue {
+  background: linear-gradient(to bottom right, #6366f1, #4f46e5);
+}
+
+.gradient-stat-indigo {
+  background: linear-gradient(to bottom right, #6366f1, #4f46e5);
+}
+
+.gradient-stat-purple {
+  background: linear-gradient(to bottom right, #a855f7, #9333ea);
+}
+
+.gradient-stat-violet {
+  background: linear-gradient(to bottom right, #8b5cf6, #7c3aed);
+}
+
+.gradient-stat-amber {
+  background: linear-gradient(to bottom right, #f59e0b, #ea580c);
+}
+
+.gradient-stat-emerald {
+  background: linear-gradient(to bottom right, #10b981, #14b8a6);
+}
+
+.gradient-stat-rose {
+  background: linear-gradient(to bottom right, #f43f5e, #ec4899);
+}
+
+.gradient-button {
+  background: linear-gradient(to right, #2563eb, #9333ea);
+}
+
+.gradient-button:hover {
+  background: linear-gradient(to right, #1d4ed8, #7e22ce);
+}
+
+.gradient-button-indigo {
+  background: linear-gradient(to right, #4f46e5, #2563eb);
+}
+
+.gradient-button-indigo:hover {
+  background: linear-gradient(to right, #4338ca, #1d4ed8);
+}
+
+.gradient-card-subtle {
+  background: linear-gradient(to bottom right, #f9fafb, #ffffff);
+}
+
+.gradient-course-thumb {
+  background: linear-gradient(to bottom right, #dbeafe, #e9d5ff);
+}
+
+.gradient-avatar {
+  background: linear-gradient(to bottom right, #818cf8, #a855f7);
+}
+
+.gradient-system-status {
+  background: linear-gradient(to bottom right, #4f46e5, #2563eb);
+}
+
+.gradient-achievement-amber {
+  background: linear-gradient(to bottom right, #fef3c7, #fed7aa);
+}
+
+.gradient-achievement-blue {
+  background: linear-gradient(to bottom right, #dbeafe, #e9d5ff);
+}
+
+.gradient-achievement-emerald {
+  background: linear-gradient(to bottom right, #d1fae5, #ccfbf1);
+}
+
+/* ============================================
    RESPONSIVE FONT SIZING
    ============================================ */
 
