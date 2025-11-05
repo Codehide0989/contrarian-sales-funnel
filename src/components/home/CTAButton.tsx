@@ -5,20 +5,22 @@ import Image from 'next/image';
 import { useUser } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import AnimatedElement from './AnimatedElement';
+import { createCheckoutSession } from '@/actions/subscription';
 
 // All-Access Subscription Price
 const SUBSCRIPTION_PRICE = 99;
 
 export default function CTAButton() {
   const [isHovered, setIsHovered] = useState(false);
+  const [loading, setLoading] = useState(false);
   const { isSignedIn, isLoaded } = useUser();
   const router = useRouter();
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = async (e: React.MouseEvent) => {
     e.preventDefault();
 
     // Wait for Clerk to load
-    if (!isLoaded) return;
+    if (!isLoaded || loading) return;
     
     if (!isSignedIn) {
       // User is not signed in, redirect to sign-in page
@@ -26,7 +28,29 @@ export default function CTAButton() {
       router.push(`/sign-in?redirect_url=${encodeURIComponent(currentPath)}`);
       return;
     }
-    router.push('/dashboard');
+
+    // User is signed in - Create Stripe checkout session
+    try {
+      setLoading(true);
+      
+      const result = await createCheckoutSession();
+      
+      if (result.success && result.url) {
+        // Redirect to Stripe checkout page
+        window.location.href = result.url;
+      } else if (result.error?.includes('already have')) {
+        // User already has subscription - go directly to dashboard
+        router.push('/dashboard');
+      } else {
+        // Other error
+        alert(result.error || 'Failed to create checkout session');
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error('Error:', error);
+      alert('Something went wrong. Please try again.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -37,17 +61,22 @@ export default function CTAButton() {
         <div className="button-group">
           <button
             onClick={handleClick}
+            disabled={loading}
             className="button-primary inline-block"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
-            style={{ transition: 'all 400ms ease' }}
+            style={{ 
+              transition: 'all 400ms ease',
+              opacity: loading ? 0.7 : 1,
+              cursor: loading ? 'wait' : 'pointer'
+            }}
           >
             <div>
               <div className="button-text-black">
-                Get All-Access For Only ${SUBSCRIPTION_PRICE}
+                {loading ? 'Processing...' : `Get All-Access For Only $${SUBSCRIPTION_PRICE}`}
               </div>
               <div className="button-text">
-                Unlimited Access to ALL Courses • One-Time Payment
+                {loading ? 'Redirecting to secure checkout...' : 'Unlimited Access to ALL Courses • One-Time Payment'}
               </div>
             </div>
             <div
