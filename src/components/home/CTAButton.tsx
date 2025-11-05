@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { useUser } from '@clerk/nextjs';
+import { useRouter } from 'next/navigation';
 import AnimatedElement from './AnimatedElement';
 
 // All-Access Subscription Price
@@ -9,11 +11,22 @@ const SUBSCRIPTION_PRICE = 99;
 
 export default function CTAButton() {
   const [isHovered, setIsHovered] = useState(false);
+  const { isSignedIn, isLoaded } = useUser();
+  const router = useRouter();
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
-    // Add your custom action here (e.g., scroll to form, open modal, etc.)
-    console.log('CTA button clicked');
+
+    // Wait for Clerk to load
+    if (!isLoaded) return;
+    
+    if (!isSignedIn) {
+      // User is not signed in, redirect to sign-in page
+      const currentPath = window.location.pathname;
+      router.push(`/sign-in?redirect_url=${encodeURIComponent(currentPath)}`);
+      return;
+    }
+    router.push('/dashboard');
   };
 
   return (
