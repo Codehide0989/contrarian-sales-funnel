@@ -50,8 +50,8 @@ export async function createCheckoutSession() {
           quantity: 1,
         },
       ],
-      success_url: `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/?cancelled=true`,
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/?cancelled=true`,
       customer_email: user.emailAddresses[0]?.emailAddress,
       metadata: {
         clerkId: user.id, // Important: Pass user ID for webhook
