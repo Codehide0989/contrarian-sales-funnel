@@ -80,85 +80,58 @@ export async function syncUserToDatabase() {
 export async function listUsersWithSubscription() {
   try {
     await connectDB();
-    // Sort users latest first to improve UX
-    const users = await User.find({})
-      .select('clerkId email firstName lastName imageUrl createdAt updatedAt')
-      .sort({ createdAt: -1 })
-      .lean();
-    const clerkIds = users.map(u => u.clerkId);
-    // Use aggregation to pick the best subscription per user key on the DB side:
-    // 1) prefer completed over non-completed
-    // 2) then most recent by purchaseDate/activatedAt/createdAt
-    const bestSubs = await Subscription.aggregate([
-      {
-        $match: {
-          $or: [{ clerkId: { $in: clerkIds } }, { userId: { $in: clerkIds } }],
-        },
-      },
-      // Compute a consolidated "when" and a status priority
-      {
-        $addFields: {
-          when: {
-            $ifNull: ['$purchaseDate', { $ifNull: ['$activatedAt', '$createdAt'] }],
-          },
-          statusPriority: { $cond: [{ $eq: ['$status', 'completed'] }, 0, 1] },
-          keyCandidates: ['$clerkId', '$userId'],
-        },
-      },
-      // Flatten keys to match consistently against clerkIds
-      { $unwind: '$keyCandidates' },
-      { $match: { keyCandidates: { $in: clerkIds } } },
-      // Sort by "best" first so $first in group picks the correct one
-      { $sort: { statusPriority: 1, when: -1 } },
-      {
-        $group: {
-          _id: '$keyCandidates',
-          doc: { $first: '$$ROOT' },
-        },
-      },
+    // Users + Subscriptions (by clerkId only), pick best per user:
+    // 1) prefer completed status, 2) then most recent by createdAt
+    const results = await User.aggregate([
+      { $sort: { createdAt: -1 } },
       {
         $project: {
-          _id: 0,
-          key: '$_id',
-          status: '$doc.status',
-          amount: '$doc.amount',
-          currency: '$doc.currency',
-          stripePaymentIntentId: '$doc.stripePaymentIntentId',
-          stripeCustomerId: '$doc.stripeCustomerId',
-          purchaseDate: '$doc.purchaseDate',
-          activatedAt: '$doc.activatedAt',
-          createdAt: '$doc.createdAt',
-          updatedAt: '$doc.updatedAt',
+          clerkId: 1,
+          email: 1,
+          firstName: 1,
+          lastName: 1,
+          imageUrl: 1,
+          createdAt: 1,
+          updatedAt: 1,
         },
       },
+      // Lookup only by clerkId with pipeline to prefer completed and latest
+      {
+        $lookup: {
+          from: 'subscriptions',
+          let: { cid: '$clerkId' },
+          pipeline: [
+            { $match: { $expr: { $eq: ['$clerkId', '$$cid'] } } },
+            {
+              $addFields: {
+                statusPriority: { $cond: [{ $eq: ['$status', 'completed'] }, 0, 1] },
+              },
+            },
+            { $sort: { statusPriority: 1, createdAt: -1 } },
+            {
+              $project: {
+                _id: 0,
+                status: 1,
+                amount: 1,
+                currency: 1,
+                stripePaymentIntentId: 1,
+                stripeCustomerId: 1,
+                purchaseDate: 1,
+                activatedAt: 1,
+                createdAt: 1,
+                updatedAt: 1,
+              },
+            },
+            { $limit: 1 },
+          ],
+          as: 'subscriptionArr',
+        },
+      },
+      { $addFields: { subscription: { $arrayElemAt: ['$subscriptionArr', 0] } } },
+      { $addFields: { subscriptionStatus: { $ifNull: ['$subscription.status', 'none'] } } },
+      { $project: { subscriptionArr: 0 } },
     ]);
-    const clerkIdToSub = new Map<string, any>(
-      bestSubs.map((s: any) => [s.key as string, s]),
-    );
-    const results = users.map(u => {
-      const sub = clerkIdToSub.get(u.clerkId);
-      return {
-        // user fields
-        ...u,
-        // convenience status field
-        subscriptionStatus: sub?.status ?? 'none',
-        // nested subscription payload (null when none)
-        subscription: sub
-          ? {
-              status: sub.status,
-              amount: sub.amount ?? null,
-              currency: sub.currency ?? null,
-              stripePaymentIntentId: sub.stripePaymentIntentId ?? null,
-              stripeCustomerId: sub.stripeCustomerId ?? null,
-              purchaseDate: sub.purchaseDate ?? null,
-              activatedAt: sub.activatedAt ?? null,
-              createdAt: sub.createdAt ?? null,
-              updatedAt: sub.updatedAt ?? null,
-            }
-          : null,
-        role: 'student',
-      };
-    });
+    for (const r of results) (r as any).role = 'student';
     return { success: true, users: JSON.parse(JSON.stringify(results)) };
   } catch (error) {
     console.error('Error listing users with subscription:', error);
@@ -172,57 +145,57 @@ export async function listUsersWithSubscription() {
 export async function getRecentUsersWithSubscription(limit = 5) {
   try {
     await connectDB();
-    const users = await User.find({})
-      .select('clerkId email firstName lastName imageUrl createdAt updatedAt')
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .lean();
-    const clerkIds = users.map(u => u.clerkId);
-    const bestSubs = await Subscription.aggregate([
-      {
-        $match: {
-          $or: [{ clerkId: { $in: clerkIds } }, { userId: { $in: clerkIds } }],
-        },
-      },
-      {
-        $addFields: {
-          when: {
-            $ifNull: ['$purchaseDate', { $ifNull: ['$activatedAt', '$createdAt'] }],
-          },
-          statusPriority: { $cond: [{ $eq: ['$status', 'completed'] }, 0, 1] },
-          keyCandidates: ['$clerkId', '$userId'],
-        },
-      },
-      { $unwind: '$keyCandidates' },
-      { $match: { keyCandidates: { $in: clerkIds } } },
-      { $sort: { statusPriority: 1, when: -1 } },
-      {
-        $group: {
-          _id: '$keyCandidates',
-          doc: { $first: '$$ROOT' },
-        },
-      },
+    const results = await User.aggregate([
+      { $sort: { createdAt: -1 } },
+      { $limit: limit },
       {
         $project: {
-          _id: 0,
-          key: '$_id',
-          status: '$doc.status',
-          purchaseDate: '$doc.purchaseDate',
-          activatedAt: '$doc.activatedAt',
-          createdAt: '$doc.createdAt',
-          updatedAt: '$doc.updatedAt',
+          clerkId: 1,
+          email: 1,
+          firstName: 1,
+          lastName: 1,
+          imageUrl: 1,
+          createdAt: 1,
+          updatedAt: 1,
         },
       },
+      {
+        $lookup: {
+          from: 'subscriptions',
+          let: { cid: '$clerkId' },
+          pipeline: [
+            { $match: { $expr: { $eq: ['$clerkId', '$$cid'] } } },
+            {
+              $addFields: {
+                statusPriority: { $cond: [{ $eq: ['$status', 'completed'] }, 0, 1] },
+              },
+            },
+            { $sort: { statusPriority: 1, createdAt: -1 } },
+            {
+              $project: {
+                _id: 0,
+                status: 1,
+                amount: 1,
+                currency: 1,
+                stripePaymentIntentId: 1,
+                stripeCustomerId: 1,
+                purchaseDate: 1,
+                activatedAt: 1,
+                createdAt: 1,
+                updatedAt: 1,
+              },
+            },
+            { $limit: 1 },
+          ],
+          as: 'subscriptionArr',
+        },
+      },
+      { $addFields: { subscription: { $arrayElemAt: ['$subscriptionArr', 0] } } },
+      { $addFields: { subscriptionStatus: { $ifNull: ['$subscription.status', 'none'] } } },
+      { $project: { subscriptionArr: 0 } },
     ]);
-    const map = new Map<string, any>(bestSubs.map((s: any) => [s.key as string, s]));
-    const results = users.map(u => {
-      const sub = map.get(u.clerkId);
-      return {
-        ...u,
-        subscriptionStatus: sub?.status ?? 'none',
-        subscription: sub ?? null,
-      };
-    });
+    // Add role for consistency
+    for (const r of results) (r as any).role = 'student';
     return { success: true, users: JSON.parse(JSON.stringify(results)) };
   } catch (error) {
     console.error('Error fetching recent users:', error);

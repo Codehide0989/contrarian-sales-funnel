@@ -2,8 +2,15 @@ import { redirect } from 'next/navigation';
 import { getCurrentUserWithRole } from '@/lib/auth';
 // Server actions for admin dashboard
 import { getAdminDashboardData } from '@/actions/user';
-import PendingSubscriptions from '@/components/admin/PendingSubscriptions';
 import Link from 'next/link';
+import StatsGrid from '@/components/admin/StatsGrid';
+import QuickActions from '@/components/admin/QuickActions';
+import PendingSubscriptionsAlert from '@/components/admin/PendingSubscriptionsAlert';
+import RecentUsersTable from '@/components/admin/RecentUsersTable';
+import RecentActivityList from '@/components/admin/RecentActivityList';
+import TopCoursesList from '@/components/admin/TopCoursesList';
+import SystemStatusCard from '@/components/admin/SystemStatusCard';
+import SupportCard from '@/components/admin/SupportCard';
 
 export default async function AdminDashboardPage() {
   const user = await getCurrentUserWithRole();
@@ -71,79 +78,7 @@ export default async function AdminDashboardPage() {
         </div>
 
         {/* Stats Grid - Top Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="relative overflow-hidden gradient-stat-indigo rounded-2xl p-6 text-white shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-            <div className="relative">
-              <div className="flex items-center justify-between mb-3">
-                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                  </svg>
-                </div>
-                <div className="text-right">
-                  <div className="text-3xl font-bold">{stats.totalUsers.toLocaleString()}</div>
-                  <div className="text-xs text-indigo-200 mt-1">+{stats.newUsersToday} today</div>
-                </div>
-              </div>
-              <p className="text-sm font-medium text-indigo-100">Total Users</p>
-            </div>
-          </div>
-
-          <div className="relative overflow-hidden gradient-stat-emerald rounded-2xl p-6 text-white shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-            <div className="relative">
-              <div className="flex items-center justify-between mb-3">
-                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <div className="text-right">
-                  <div className="text-3xl font-bold">${(stats.monthlyRevenue / 1000).toFixed(1)}k</div>
-                  <div className="text-xs text-emerald-200 mt-1">This month</div>
-                </div>
-              </div>
-              <p className="text-sm font-medium text-emerald-100">Revenue</p>
-            </div>
-          </div>
-
-          <div className="relative overflow-hidden gradient-stat-violet rounded-2xl p-6 text-white shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-            <div className="relative">
-              <div className="flex items-center justify-between mb-3">
-                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                  </svg>
-                </div>
-                <div className="text-right">
-                  <div className="text-3xl font-bold">{stats.activeStudents}</div>
-                  <div className="text-xs text-violet-200 mt-1">{stats.completionRate}% active</div>
-                </div>
-              </div>
-              <p className="text-sm font-medium text-violet-100">Active Students</p>
-            </div>
-          </div>
-
-          <div className="relative overflow-hidden gradient-stat-rose rounded-2xl p-6 text-white shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16"></div>
-            <div className="relative">
-              <div className="flex items-center justify-between mb-3">
-                <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
-                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                  </svg>
-                </div>
-                <div className="text-right">
-                  <div className="text-3xl font-bold">{stats.totalCourses}</div>
-                  <div className="text-xs text-rose-200 mt-1">{stats.avgEngagement}/5 rating</div>
-                </div>
-              </div>
-              <p className="text-sm font-medium text-rose-100">Total Courses</p>
-            </div>
-          </div>
-        </div>
+        <StatsGrid stats={stats} />
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -218,211 +153,29 @@ export default async function AdminDashboardPage() {
         </div>
 
         {/* Pending Subscriptions Alert - Shows prominently if any exist */}
-        {pendingSubscriptions.length > 0 && (
-          <div className="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-amber-500 p-2 rounded-full">
-                <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-amber-900">
-                  {pendingSubscriptions.length} Pending Subscription{pendingSubscriptions.length > 1 ? 's' : ''}
-                </h3>
-                <p className="text-sm text-amber-700">
-                  Payment succeeded but requires manual activation
-                </p>
-              </div>
-            </div>
-            <PendingSubscriptions initialSubscriptions={pendingSubscriptions} />
-          </div>
-        )}
+        <PendingSubscriptionsAlert pendingSubscriptions={pendingSubscriptions} />
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Recent Users & Activity - 2 columns */}
           <div className="lg:col-span-2 space-y-6">
             {/* Recent Users */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900">Recent Users</h2>
-                  <p className="text-sm text-gray-600 mt-1">Latest user registrations</p>
-                </div>
-                <Link href="/admin/users">
-                  <button className="px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
-                    View All
-                  </button>
-                </Link>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-50 border-b border-gray-100">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">User</th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Email</th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Joined</th>
-                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {recentUsers.map((user: any, index: number) => {
-                      const displayName =
-                        [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
-                      const initials = displayName
-                        .split(' ')
-                        .filter((s: string) => s.length > 0)
-                        .map((s: string) => s[0])
-                        .join('')
-                        .toUpperCase();
-                      const joined =
-                        user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '';
-                      const status =
-                        user.subscriptionStatus === 'completed' ? 'active' : 'pending';
-                      return (
-                      <tr key={index} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center">
-                            <div className="w-10 h-10 gradient-avatar rounded-full flex items-center justify-center text-white font-semibold text-sm">
-                              {initials}
-                            </div>
-                            <div className="ml-3">
-                              <div className="text-sm font-medium text-gray-900">{displayName}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{user.email}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{joined}</td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${
-                            status === 'active' 
-                              ? 'bg-green-100 text-green-700' 
-                              : 'bg-amber-100 text-amber-700'
-                          }`}>
-                            {status}
-                          </span>
-                        </td>
-                      </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <RecentUsersTable recentUsers={recentUsers} />
 
             {/* Recent Activity */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="p-6 border-b border-gray-100">
-                <h2 className="text-xl font-bold text-gray-900">Recent Activity</h2>
-                <p className="text-sm text-gray-600 mt-1">Latest platform events</p>
-              </div>
-              <div className="p-6">
-                <div className="space-y-4">
-                  {recentActivity.map((activity, index) => (
-                    <div key={index} className="flex gap-4">
-                      <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
-                        activity.type === 'user' ? 'bg-indigo-100 text-indigo-600' :
-                        activity.type === 'revenue' ? 'bg-emerald-100 text-emerald-600' :
-                        activity.type === 'completion' ? 'bg-blue-100 text-blue-600' :
-                        activity.type === 'support' ? 'bg-amber-100 text-amber-600' :
-                        'bg-purple-100 text-purple-600'
-                      }`}>
-                        {activity.type === 'user' ? '👤' :
-                         activity.type === 'revenue' ? '💰' :
-                         activity.type === 'completion' ? '✓' :
-                         activity.type === 'support' ? '🎫' : '📚'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 leading-snug">
-                          {activity.message}
-                        </p>
-                        <p className="text-xs text-gray-500 mt-1">{activity.time}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <RecentActivityList recentActivity={recentActivity} />
           </div>
 
           {/* Sidebar - 1 column */}
           <div className="space-y-6">
             {/* Top Courses */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="p-6 border-b border-gray-100">
-                <h3 className="text-lg font-bold text-gray-900">Top Courses</h3>
-                <p className="text-xs text-gray-600 mt-1">Best performing</p>
-              </div>
-              <div className="p-6 space-y-4">
-                {topCourses.map((course:any, index:number) => (
-                  <div key={index} className="border border-gray-100 rounded-xl p-4 hover:border-indigo-200 hover:shadow-sm transition-all">
-                    <div className="flex items-start justify-between mb-2">
-                      <h4 className="font-semibold text-sm text-gray-900 flex-1">{course.title}</h4>
-                      <span className="text-lg ml-2">🏆</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-gray-600">{course.enrolled} enrolled</span>
-                      <span className="flex items-center text-amber-600">
-                        ⭐ {course.rating}
-                      </span>
-                    </div>
-                    <div className="mt-2 pt-2 border-t border-gray-100">
-                      <span className="text-sm font-semibold text-emerald-600">{course.revenue}</span>
-                      <span className="text-xs text-gray-500 ml-1">revenue</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <TopCoursesList topCourses={topCourses as any[]} />
 
             {/* System Status */}
-            <div className="gradient-system-status rounded-2xl shadow-lg p-6 text-white">
-              <h3 className="text-lg font-bold mb-4">System Status</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-indigo-100">Server Status</span>
-                  <span className="flex items-center text-sm">
-                    <span className="w-2 h-2 bg-green-400 rounded-full mr-2"></span>
-                    Online
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-indigo-100">Database</span>
-                  <span className="flex items-center text-sm">
-                    <span className="w-2 h-2 bg-green-400 rounded-full mr-2"></span>
-                    Healthy
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-indigo-100">API Response</span>
-                  <span className="text-sm">45ms</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-indigo-100">Uptime</span>
-                  <span className="text-sm">99.9%</span>
-                </div>
-              </div>
-            </div>
+            <SystemStatusCard />
 
             {/* Support Tickets */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="p-6 border-b border-gray-100">
-                <h3 className="text-lg font-bold text-gray-900">Support</h3>
-              </div>
-              <div className="p-6">
-                <div className="text-center">
-                  <div className="inline-flex items-center justify-center w-12 h-12 bg-amber-100 rounded-full mb-3">
-                    <span className="text-2xl">🎫</span>
-                  </div>
-                  <div className="text-3xl font-bold text-gray-900 mb-1">{stats.supportTickets}</div>
-                  <p className="text-sm text-gray-600 mb-4">Open Tickets</p>
-                  <button className="w-full px-4 py-2.5 bg-gray-900 text-white rounded-xl hover:bg-gray-800 transition-colors font-medium text-sm">
-                    View Tickets
-                  </button>
-                </div>
-              </div>
-            </div>
+            <SupportCard supportTickets={stats.supportTickets} />
           </div>
         </div>
       </div>

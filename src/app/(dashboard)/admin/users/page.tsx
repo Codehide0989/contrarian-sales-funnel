@@ -18,7 +18,6 @@ export default async function AdminUsersPage() {
     const users = (res.success ? res.users : []) as any[];
 
 
-
     return (
         <div className="min-h-full gradient-bg-admin-page">
             <div className="max-w-7xl mx-auto p-6 lg:p-8 space-y-8">
