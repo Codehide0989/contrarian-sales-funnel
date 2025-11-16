@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getCurrentUserWithRole } from '@/lib/auth';
 import { getUserCourses, getPublishedCourses, getUserStreak } from '@/actions/course';
+import { syncUserToDatabase } from '@/actions/user';
 
 // Helper function to format duration from minutes to "Xh Ym" string
 function formatDuration(minutes: number): string {
@@ -14,6 +15,8 @@ function formatDuration(minutes: number): string {
 }
 
 export default async function StudentDashboardPage() {
+  // Ensure the Clerk user is synced to our MongoDB (fallback if webhooks aren't configured locally)
+  await syncUserToDatabase();
   const user = await getCurrentUserWithRole();
 
   if (!user) {
