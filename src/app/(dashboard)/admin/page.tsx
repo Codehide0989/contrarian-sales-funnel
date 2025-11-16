@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUserWithRole } from '@/lib/auth';
-import { getPendingSubscriptions } from '@/actions/course';
+// Server actions for admin dashboard
+import { getAdminDashboardData } from '@/actions/user';
 import PendingSubscriptions from '@/components/admin/PendingSubscriptions';
 import Link from 'next/link';
 
@@ -16,43 +17,30 @@ export default async function AdminDashboardPage() {
     redirect('/dashboard');
   }
 
-  // Fetch pending subscriptions
-  const pendingSubsResult = await getPendingSubscriptions();
-  const pendingSubscriptions = pendingSubsResult.success ? pendingSubsResult.subscriptions : [];
-
-  // Mock data - replace with real data from your database
-  const stats = {
-    totalUsers: 1247,
-    totalCourses: 12,
-    monthlyRevenue: 45678,
-    activeStudents: 892,
-    newUsersToday: 23,
-    completionRate: 78,
-    avgEngagement: 4.2,
-    supportTickets: 8,
-    pendingSubscriptions: pendingSubscriptions.length, // Show pending count
+  // Fetch dashboard data
+  const dashboardRes = await getAdminDashboardData();
+  const { stats: statsRaw, recentUsers, topCourses, pendingSubscriptions } = dashboardRes.success
+    ? (dashboardRes.data as any)
+    : { stats: null, recentUsers: [], topCourses: [], pendingSubscriptions: [] };
+  const defaultStats = {
+    totalUsers: 0,
+    totalCourses: 0,
+    monthlyRevenue: 0,
+    activeStudents: 0,
+    newUsersToday: 0,
+    completionRate: 0,
+    avgEngagement: 0,
+    supportTickets: 0,
+    pendingSubscriptions: Array.isArray(pendingSubscriptions) ? pendingSubscriptions.length : 0,
   };
-
-  const recentUsers = [
-    { name: 'Sarah Johnson', email: 'sarah.j@email.com', joined: '2 hours ago', status: 'active' },
-    { name: 'Michael Chen', email: 'michael.c@email.com', joined: '5 hours ago', status: 'active' },
-    { name: 'Emma Wilson', email: 'emma.w@email.com', joined: '1 day ago', status: 'active' },
-    { name: 'James Brown', email: 'james.b@email.com', joined: '1 day ago', status: 'pending' },
-    { name: 'Olivia Davis', email: 'olivia.d@email.com', joined: '2 days ago', status: 'active' },
-  ];
-
-  const topCourses = [
-    { title: 'Seller Financing Mastery', enrolled: 456, revenue: '$18,240', rating: 4.9 },
-    { title: 'Business Acquisition', enrolled: 382, revenue: '$15,280', rating: 4.8 },
-    { title: 'Cash Flow Management', enrolled: 298, revenue: '$11,920', rating: 4.7 },
-  ];
-
+  const stats = (dashboardRes.success ? statsRaw : null) || defaultStats;
+  // Lightweight mock recent activity (no events system yet)
   const recentActivity = [
-    { type: 'user', message: 'New user registration: Sarah Johnson', time: '2 hours ago' },
-    { type: 'revenue', message: 'New purchase: Business Acquisition Course', time: '3 hours ago' },
-    { type: 'completion', message: '15 students completed lessons today', time: '5 hours ago' },
-    { type: 'support', message: 'New support ticket #1247', time: '6 hours ago' },
-    { type: 'course', message: 'Course updated: Seller Financing Mastery', time: '1 day ago' },
+    { type: 'user', message: 'New user registration', time: '2 hours ago' },
+    { type: 'revenue', message: 'New purchase processed', time: '3 hours ago' },
+    { type: 'completion', message: 'Students completed lessons', time: '5 hours ago' },
+    { type: 'support', message: 'No support system connected', time: '6 hours ago' },
+    { type: 'course', message: 'Course updated', time: '1 day ago' },
   ];
 
   return (
@@ -279,31 +267,45 @@ export default async function AdminDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {recentUsers.map((user, index) => (
+                    {recentUsers.map((user: any, index: number) => {
+                      const displayName =
+                        [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
+                      const initials = displayName
+                        .split(' ')
+                        .filter((s: string) => s.length > 0)
+                        .map((s: string) => s[0])
+                        .join('')
+                        .toUpperCase();
+                      const joined =
+                        user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '';
+                      const status =
+                        user.subscriptionStatus === 'completed' ? 'active' : 'pending';
+                      return (
                       <tr key={index} className="hover:bg-gray-50 transition-colors">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
                             <div className="w-10 h-10 gradient-avatar rounded-full flex items-center justify-center text-white font-semibold text-sm">
-                              {user.name.split(' ').map(n => n[0]).join('')}
+                              {initials}
                             </div>
                             <div className="ml-3">
-                              <div className="text-sm font-medium text-gray-900">{user.name}</div>
+                              <div className="text-sm font-medium text-gray-900">{displayName}</div>
                             </div>
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{user.email}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{user.joined}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{joined}</td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${
-                            user.status === 'active' 
+                            status === 'active' 
                               ? 'bg-green-100 text-green-700' 
                               : 'bg-amber-100 text-amber-700'
                           }`}>
-                            {user.status}
+                            {status}
                           </span>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -353,7 +355,7 @@ export default async function AdminDashboardPage() {
                 <p className="text-xs text-gray-600 mt-1">Best performing</p>
               </div>
               <div className="p-6 space-y-4">
-                {topCourses.map((course, index) => (
+                {topCourses.map((course:any, index:number) => (
                   <div key={index} className="border border-gray-100 rounded-xl p-4 hover:border-indigo-200 hover:shadow-sm transition-all">
                     <div className="flex items-start justify-between mb-2">
                       <h4 className="font-semibold text-sm text-gray-900 flex-1">{course.title}</h4>

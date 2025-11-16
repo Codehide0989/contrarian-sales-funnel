@@ -36,12 +36,10 @@ export interface ICourse extends Document {
   modules: IModule[];
   
   // Media
-  thumbnail?: string;
-  previewVideoUrl?: string;
+  thumbnail?: { public_id: string; url: string } | string | null;
   
   // Instructor
-  instructorId?: string;
-  instructorName?: string;
+  instructor?: mongoose.Schema.Types.ObjectId;
   
   // Metadata
   category: string;
@@ -154,18 +152,16 @@ const CourseSchema: Schema<ICourse> = new Schema(
       type: String,
     },
     modules: [ModuleSchema],
+    // Allow legacy string or new object structure
     thumbnail: {
-      type: String,
+      type: Schema.Types.Mixed,
+      default: null,
     },
-    previewVideoUrl: {
-      type: String,
+    instructor: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
     },
-    instructorId: {
-      type: String,
-    },
-    instructorName: {
-      type: String,
-    },
+
     category: {
       type: String,
       required: true,

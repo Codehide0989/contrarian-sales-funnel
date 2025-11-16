@@ -172,7 +172,6 @@ export async function ensureSubscriptionFromSession(sessionId: string) {
       subscription.purchaseDate = new Date();
       await subscription.save();
       
-      console.log('🔄 Updated existing subscription for:', clerkId);
       
       return {
         success: true,
@@ -195,8 +194,7 @@ export async function ensureSubscriptionFromSession(sessionId: string) {
       purchaseDate: new Date(),
     });
     
-    console.log('💾 Created PENDING subscription for:', clerkId);
-    console.log('   Webhook will update to completed if it fires');
+
     
     return {
       success: true,

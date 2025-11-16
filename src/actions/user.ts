@@ -3,7 +3,10 @@
 import { currentUser } from '@clerk/nextjs/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
+import Subscription from '@/models/Subscription';
 import mongoose from 'mongoose';
+import Course from '@/models/Course';
+import UserProgress from '@/models/UserProgress';
 
 export async function syncUserToDatabase() {
   try {
@@ -68,6 +71,253 @@ export async function syncUserToDatabase() {
       message: 'Failed to sync user to database',
       error: error instanceof Error ? error.message : 'Unknown error',
     };
+  }
+}
+
+/**
+ * Admin: List users with subscription status
+ */
+export async function listUsersWithSubscription() {
+  try {
+    await connectDB();
+    // Sort users latest first to improve UX
+    const users = await User.find({})
+      .select('clerkId email firstName lastName imageUrl createdAt updatedAt')
+      .sort({ createdAt: -1 })
+      .lean();
+    const clerkIds = users.map(u => u.clerkId);
+    // Use aggregation to pick the best subscription per user key on the DB side:
+    // 1) prefer completed over non-completed
+    // 2) then most recent by purchaseDate/activatedAt/createdAt
+    const bestSubs = await Subscription.aggregate([
+      {
+        $match: {
+          $or: [{ clerkId: { $in: clerkIds } }, { userId: { $in: clerkIds } }],
+        },
+      },
+      // Compute a consolidated "when" and a status priority
+      {
+        $addFields: {
+          when: {
+            $ifNull: ['$purchaseDate', { $ifNull: ['$activatedAt', '$createdAt'] }],
+          },
+          statusPriority: { $cond: [{ $eq: ['$status', 'completed'] }, 0, 1] },
+          keyCandidates: ['$clerkId', '$userId'],
+        },
+      },
+      // Flatten keys to match consistently against clerkIds
+      { $unwind: '$keyCandidates' },
+      { $match: { keyCandidates: { $in: clerkIds } } },
+      // Sort by "best" first so $first in group picks the correct one
+      { $sort: { statusPriority: 1, when: -1 } },
+      {
+        $group: {
+          _id: '$keyCandidates',
+          doc: { $first: '$$ROOT' },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          key: '$_id',
+          status: '$doc.status',
+          amount: '$doc.amount',
+          currency: '$doc.currency',
+          stripePaymentIntentId: '$doc.stripePaymentIntentId',
+          stripeCustomerId: '$doc.stripeCustomerId',
+          purchaseDate: '$doc.purchaseDate',
+          activatedAt: '$doc.activatedAt',
+          createdAt: '$doc.createdAt',
+          updatedAt: '$doc.updatedAt',
+        },
+      },
+    ]);
+    const clerkIdToSub = new Map<string, any>(
+      bestSubs.map((s: any) => [s.key as string, s]),
+    );
+    const results = users.map(u => {
+      const sub = clerkIdToSub.get(u.clerkId);
+      return {
+        // user fields
+        ...u,
+        // convenience status field
+        subscriptionStatus: sub?.status ?? 'none',
+        // nested subscription payload (null when none)
+        subscription: sub
+          ? {
+              status: sub.status,
+              amount: sub.amount ?? null,
+              currency: sub.currency ?? null,
+              stripePaymentIntentId: sub.stripePaymentIntentId ?? null,
+              stripeCustomerId: sub.stripeCustomerId ?? null,
+              purchaseDate: sub.purchaseDate ?? null,
+              activatedAt: sub.activatedAt ?? null,
+              createdAt: sub.createdAt ?? null,
+              updatedAt: sub.updatedAt ?? null,
+            }
+          : null,
+        role: 'student',
+      };
+    });
+    return { success: true, users: JSON.parse(JSON.stringify(results)) };
+  } catch (error) {
+    console.error('Error listing users with subscription:', error);
+    return { success: false, error: 'Failed to fetch users' };
+  }
+}
+
+/**
+ * Admin: Recent users with subscription info (latest first)
+ */
+export async function getRecentUsersWithSubscription(limit = 5) {
+  try {
+    await connectDB();
+    const users = await User.find({})
+      .select('clerkId email firstName lastName imageUrl createdAt updatedAt')
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+    const clerkIds = users.map(u => u.clerkId);
+    const bestSubs = await Subscription.aggregate([
+      {
+        $match: {
+          $or: [{ clerkId: { $in: clerkIds } }, { userId: { $in: clerkIds } }],
+        },
+      },
+      {
+        $addFields: {
+          when: {
+            $ifNull: ['$purchaseDate', { $ifNull: ['$activatedAt', '$createdAt'] }],
+          },
+          statusPriority: { $cond: [{ $eq: ['$status', 'completed'] }, 0, 1] },
+          keyCandidates: ['$clerkId', '$userId'],
+        },
+      },
+      { $unwind: '$keyCandidates' },
+      { $match: { keyCandidates: { $in: clerkIds } } },
+      { $sort: { statusPriority: 1, when: -1 } },
+      {
+        $group: {
+          _id: '$keyCandidates',
+          doc: { $first: '$$ROOT' },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          key: '$_id',
+          status: '$doc.status',
+          purchaseDate: '$doc.purchaseDate',
+          activatedAt: '$doc.activatedAt',
+          createdAt: '$doc.createdAt',
+          updatedAt: '$doc.updatedAt',
+        },
+      },
+    ]);
+    const map = new Map<string, any>(bestSubs.map((s: any) => [s.key as string, s]));
+    const results = users.map(u => {
+      const sub = map.get(u.clerkId);
+      return {
+        ...u,
+        subscriptionStatus: sub?.status ?? 'none',
+        subscription: sub ?? null,
+      };
+    });
+    return { success: true, users: JSON.parse(JSON.stringify(results)) };
+  } catch (error) {
+    console.error('Error fetching recent users:', error);
+    return { success: false, error: 'Failed to fetch recent users' };
+  }
+}
+
+/**
+ * Admin: Dashboard data (stats, recent users, top courses, pending subscriptions)
+ */
+export async function getAdminDashboardData() {
+  try {
+    await connectDB();
+    // Counts
+    const [
+      totalUsers,
+      totalCourses,
+      totalEnrollments,
+      completedCourses,
+      totalCompletedSubs,
+      pendingSubsCount,
+      monthlyRevenueAgg,
+      avgEngagementAgg,
+      topCourses,
+      recentUsersRes,
+      pendingSubscriptions,
+    ] = await Promise.all([
+      User.countDocuments(),
+      Course.countDocuments(),
+      UserProgress.countDocuments(),
+      UserProgress.countDocuments({ isCompleted: true }),
+      Subscription.countDocuments({ status: 'completed' }),
+      Subscription.countDocuments({ status: 'pending' }),
+      // Monthly revenue for current month
+      Subscription.aggregate([
+        {
+          $match: {
+            status: 'completed',
+            purchaseDate: {
+              $gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+            },
+          },
+        },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      // Average engagement = average overallProgress across all UserProgress
+      UserProgress.aggregate([
+        { $group: { _id: null, avgProgress: { $avg: '$overallProgress' } } },
+      ]),
+      Course.find({ isPublished: true })
+        .sort({ enrolledCount: -1 })
+        .limit(3)
+        .select('title enrolledCount price rating')
+        .lean(),
+      getRecentUsersWithSubscription(5),
+      Subscription.find({ status: 'pending' }).sort({ purchaseDate: -1 }).lean(),
+    ]);
+    // New users today
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const newUsersToday = await User.countDocuments({ createdAt: { $gte: startOfToday } });
+    const monthlyRevenue = monthlyRevenueAgg[0]?.total || 0;
+    const completionRate =
+      totalEnrollments > 0 ? Math.round((completedCourses / totalEnrollments) * 100) : 0;
+    const avgEngagement = Math.round((avgEngagementAgg[0]?.avgProgress || 0) * 10) / 10;
+    const recentUsers =
+      (recentUsersRes as any)?.success ? (recentUsersRes as any).users : [];
+    const topCoursesTransformed = topCourses.map((c: any) => ({
+      title: c.title,
+      enrolled: c.enrolledCount || 0,
+      revenue: c.price ? `$${(c.enrolledCount * c.price).toLocaleString()}` : '$0',
+      rating: c.rating ?? 0,
+    }));
+    return {
+      success: true,
+      data: {
+        stats: {
+          totalUsers,
+          totalCourses,
+          monthlyRevenue,
+          activeStudents: totalCompletedSubs, // proxy for active subscribers
+          newUsersToday,
+          completionRate,
+          avgEngagement,
+          supportTickets: 0, // no ticketing system yet
+          pendingSubscriptions: pendingSubsCount,
+        },
+        recentUsers,
+        topCourses: topCoursesTransformed,
+        pendingSubscriptions: JSON.parse(JSON.stringify(pendingSubscriptions)),
+      },
+    };
+  } catch (error) {
+    console.error('Error fetching admin dashboard data:', error);
+    return { success: false, error: 'Failed to fetch dashboard data' };
   }
 }
 
