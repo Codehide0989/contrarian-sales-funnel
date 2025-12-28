@@ -152,12 +152,6 @@ export default async function UserSettingsPage() {
                             <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-4">Account Information</h3>
                             <div className="space-y-3">
                                 <div>
-                                    <p className="text-xs text-gray-500 mb-1">Member Since</p>
-                                    <p className="text-sm font-medium text-gray-900">
-                                        {new Date(user.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                                    </p>
-                                </div>
-                                <div>
                                     <p className="text-xs text-gray-500 mb-1">Account Type</p>
                                     <p className="text-sm font-medium text-gray-900">
                                         {user.role === 'admin' ? 'Administrator' : 'Student'}

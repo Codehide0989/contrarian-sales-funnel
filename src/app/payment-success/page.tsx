@@ -25,15 +25,15 @@ function PaymentSuccessContent() {
     const clerkId = searchParams.get('clerkId');
     // Amount is locked to $99 - ignore any amount from URL params
     const lockedAmount = '99';
-    
+
     // Wait for Clerk to finish loading before checking user
     if (!isLoaded) {
       return;
     }
-    
+
     // Use clerkId from URL params or current user
     const userId = clerkId || user?.id;
-    
+
     if (!transactionId || !userId) {
       setStatus('error');
       return;
@@ -42,7 +42,7 @@ function PaymentSuccessContent() {
     const verifyPaymentStatus = async () => {
       // First try to verify existing payment
       let result = await verifyPayment(transactionId, userId);
-      
+
       // If payment record doesn't exist, create it (payment was successful on gateway)
       if (!result.success && result.error?.includes('not found')) {
         // Create new subscription record for this payment with locked amount
@@ -51,29 +51,29 @@ function PaymentSuccessContent() {
           lockedAmount, // Always $99
           transactionId
         );
-        
+
         if (createResult.success) {
           result = {
             success: true,
-            status: createResult.status,
+            status: createResult.status as 'completed' | 'pending' | 'failed',
             subscription: createResult.subscription,
-            message: createResult.message,
+            message: createResult.message || '',
           };
         }
       }
-      
+
       if (!result.success) {
         setStatus('error');
         return;
       }
-      
+
       // Update transaction data - always show $99.00
       setTransactionData(prev => ({
         ...prev,
         amount: '$99.00', // Locked amount
         transactionId: transactionId.substring(0, 20).toUpperCase(),
       }));
-      
+
       // Check the status
       if (result.status === 'completed') {
         setStatus('completed');
@@ -111,7 +111,7 @@ function PaymentSuccessContent() {
 
           {/* Title */}
           <h1 className="text-3xl font-bold text-gray-900 mb-4 text-center pb-2">Payment Successful!</h1>
-          
+
           {/* Message */}
           <p className="text-gray-600 text-center mb-8 pb-4">
             Thank you for your payment. Your transaction has been completed successfully.
@@ -165,7 +165,7 @@ function PaymentSuccessContent() {
 
         {/* Title */}
         <h1 className="text-3xl font-bold text-gray-900 mb-4 text-center">Payment Error</h1>
-        
+
         {/* Message */}
         <p className="text-gray-600 text-center mb-8">
           We couldn&apos;t verify your payment. If payment was made, please contact our support team.
@@ -175,8 +175,8 @@ function PaymentSuccessContent() {
         <div className="bg-gray-50 rounded-lg p-6 mb-8">
           <div className="text-center">
             <p className="text-gray-600 mb-2">Contact Support</p>
-            <a 
-              href="mailto:support@example.com" 
+            <a
+              href="mailto:support@example.com"
               className="text-green-500 hover:text-green-600 font-semibold text-lg transition-colors duration-200"
             >
               support@example.com
