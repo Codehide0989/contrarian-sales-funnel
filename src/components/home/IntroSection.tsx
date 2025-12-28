@@ -15,7 +15,7 @@ export default function IntroSection() {
                 >
                   <div className="heading-lg line-1">
                     <span className="font-hand-of-sean">Introducing...</span>
-                    <br />The Seller Financing Navigator
+                    <br />DevLearn
                   </div>
                 </AnimatedElement>
               </div>

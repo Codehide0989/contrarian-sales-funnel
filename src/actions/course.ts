@@ -783,20 +783,19 @@ export async function completeLesson(
 }
 
 /**
- * Activate subscription after successful Stripe payment
- * Call this from your Stripe webhook handler
+ * Activate subscription after successful payment
+ * Can be called manually by admin or via webhook/API
  */
 export async function activateSubscription(
   clerkId: string,
-  stripePaymentIntentId: string,
-  stripeCustomerId?: string
+  transactionId: string
 ) {
   try {
     await connectDB();
     
     // Check if this payment was already processed (idempotency)
-    const existingByPayment = await Subscription.findOne({ stripePaymentIntentId });
-    if (existingByPayment) {
+    const existingByPayment = await Subscription.findOne({ transactionId });
+    if (existingByPayment && existingByPayment.status === 'completed') {
       return {
         success: true,
         subscription: JSON.parse(JSON.stringify(existingByPayment)),
@@ -805,31 +804,35 @@ export async function activateSubscription(
       };
     }
     
-    // Check if user already has a subscription
-    let subscription = await Subscription.findOne({ clerkId });
+    // Find subscription by transaction ID
+    let subscription = await Subscription.findOne({ transactionId });
     
     if (subscription) {
-      // Update existing subscription (in case of reactivation)
+      // Update existing subscription to completed
       subscription.status = 'completed';
       subscription.activatedAt = new Date();
-      subscription.stripePaymentIntentId = stripePaymentIntentId;
-      if (stripeCustomerId) {
-        subscription.stripeCustomerId = stripeCustomerId;
-      }
       await subscription.save();
     } else {
-      // Create new subscription
-      subscription = await Subscription.create({
-        userId: clerkId,
-        clerkId,
-        status: 'completed',
-        amount: 99,
-        currency: 'USD',
-        stripePaymentIntentId,
-        stripeCustomerId,
-        purchaseDate: new Date(),
-        activatedAt: new Date(),
-      });
+      // Find by clerk ID if transaction ID not found
+      subscription = await Subscription.findOne({ clerkId });
+      if (subscription) {
+        subscription.transactionId = transactionId;
+        subscription.status = 'completed';
+        subscription.activatedAt = new Date();
+        await subscription.save();
+      } else {
+        // Create new subscription
+        subscription = await Subscription.create({
+          userId: clerkId,
+          clerkId,
+          status: 'completed',
+          amount: 99,
+          currency: 'USD',
+          transactionId,
+          purchaseDate: new Date(),
+          activatedAt: new Date(),
+        });
+      }
     }
     
     return {

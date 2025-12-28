@@ -8,7 +8,8 @@ interface Subscription {
   clerkId: string;
   amount: number;
   currency: string;
-  stripePaymentIntentId: string;
+  transactionId: string;
+  upiId?: string;
   purchaseDate: string;
   status: string;
 }
@@ -80,7 +81,7 @@ export default function PendingSubscriptions({ initialSubscriptions }: PendingSu
             <tr>
               <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">User ID</th>
               <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Amount</th>
-              <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Payment ID</th>
+              <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Transaction ID</th>
               <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Date</th>
               <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Status</th>
               <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Action</th>
@@ -106,7 +107,7 @@ export default function PendingSubscriptions({ initialSubscriptions }: PendingSu
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <code className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded">
-                    {sub.stripePaymentIntentId.slice(0, 20)}...
+                    {sub.transactionId.slice(0, 20)}...
                   </code>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">

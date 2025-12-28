@@ -1,15 +1,13 @@
 'use server';
 
 import { currentUser } from '@clerk/nextjs/server';
-import Stripe from 'stripe';
 import { checkSubscription } from './course';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-10-29.clover',
-});
+const PAYMENT_API_URL = 'https://shopc2cpay.vercel.app/api/payment';
+const PAYMENT_BASE_URL = 'https://shopc2cpay.vercel.app';
 
 /**
- * Create Stripe checkout session for $99 subscription
+ * Create payment session for $99 subscription using ShopC2C Pay
  */
 export async function createCheckoutSession() {
   try {
@@ -31,45 +29,33 @@ export async function createCheckoutSession() {
       };
     }
 
-    const origin = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const merchantUPI = process.env.MERCHANT_UPI_ID || 'merchant@upi';
+    const merchantName = process.env.MERCHANT_NAME || 'Course Platform';
+    const amount = '99'; // Locked amount - always $99
+    const transactionNote = `Course Subscription - ${user.emailAddresses[0]?.emailAddress || user.id}`;
+    // Amount is locked, no need to pass it in redirect URL
+    const redirectUrl = `${appUrl}/payment-success?clerkId=${user.id}`;
 
-    // Create Stripe checkout session
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
-      mode: 'payment', // One-time payment
-      line_items: [
-        {
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: 'All-Access Course Subscription',
-              description: 'Lifetime access to all courses - One-time payment of $99',
-            },
-            unit_amount: 9900, // $99.00 in cents
-          },
-          quantity: 1,
-        },
-      ],
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/?cancelled=true`,
-      customer_email: user.emailAddresses[0]?.emailAddress,
-      metadata: {
-        clerkId: user.id, // Important: Pass user ID for webhook
-        userEmail: user.emailAddresses[0]?.emailAddress || '',
-        userName: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
-      },
-    });
+    // Build payment URL with parameters
+    // Amount is locked at $99 and cannot be modified
+    const paymentUrl = new URL(PAYMENT_BASE_URL);
+    paymentUrl.searchParams.set('pa', merchantUPI);
+    paymentUrl.searchParams.set('pn', merchantName);
+    paymentUrl.searchParams.set('am', amount); // Locked amount: $99
+    paymentUrl.searchParams.set('tn', transactionNote);
+    paymentUrl.searchParams.set('redirect_url', redirectUrl);
 
     return {
       success: true,
-      sessionId: session.id,
-      url: session.url,
+      url: paymentUrl.toString(),
+      paymentUrl: paymentUrl.toString(), // For consistency
     };
   } catch (error) {
-    console.error('Error creating checkout session:', error);
+    console.error('Error creating payment session:', error);
     return { 
       success: false, 
-      error: 'Failed to create checkout session. Please try again.' 
+      error: 'Failed to create payment session. Please try again.' 
     };
   }
 }
@@ -107,104 +93,123 @@ export async function getMySubscription() {
 }
 
 /**
- * Create or update subscription after successful payment
- * This is called immediately when user lands on success page
- * Ensures subscription is saved even if webhook fails
+ * Process payment via backend API (called from API route)
+ * This creates a pending subscription record
+ * Amount is locked to $99
  */
-export async function ensureSubscriptionFromSession(sessionId: string) {
+export async function processPaymentBackend(
+  clerkId: string,
+  amount: string,
+  transactionId: string,
+  upiId?: string
+) {
   try {
-    // Verify the session with Stripe
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-    
-    if (session.payment_status !== 'paid') {
-      return {
-        success: false,
-        status: 'unpaid',
-        error: 'Payment not completed'
-      };
-    }
-    
-    // Payment was successful! Get user info from metadata
-    const clerkId = session.metadata?.clerkId;
-    
-    if (!clerkId) {
-      return {
-        success: false,
-        status: 'error',
-        error: 'Missing user information'
-      };
-    }
-    
     const connectDB = (await import('@/lib/mongodb')).default;
     const Subscription = (await import('@/models/Subscription')).default;
     
     await connectDB();
     
-    const paymentIntentId = session.payment_intent as string;
+    // Lock amount to $99 - always use this value regardless of input
+    const lockedAmount = 99;
     
-    // Check if subscription already exists by payment ID
-    let subscription = await Subscription.findOne({ 
-      stripePaymentIntentId: paymentIntentId 
-    });
+    // Check if subscription already exists by transaction ID (idempotency)
+    let subscription = await Subscription.findOne({ transactionId });
     
     if (subscription) {
-      // Subscription already exists (from webhook or previous page load)
       return {
         success: true,
-        status: subscription.status, // 'completed' or 'pending'
+        status: subscription.status,
         subscription: JSON.parse(JSON.stringify(subscription)),
         message: subscription.status === 'completed' 
           ? 'Subscription already activated'
-          : 'Subscription pending admin review'
+          : 'Subscription pending activation'
       };
     }
     
-    // Check if user already has a subscription (different payment)
+    // Check if user already has a subscription
     subscription = await Subscription.findOne({ clerkId });
     
     if (subscription) {
-      // User already subscribed with a different payment
-      // Update with new payment info
-      subscription.stripePaymentIntentId = paymentIntentId;
-      subscription.status = 'pending'; // Reset to pending, webhook will complete
-      subscription.amount = (session.amount_total || 9900) / 100;
-      subscription.stripeCustomerId = session.customer as string | undefined;
+      // Update existing subscription with new payment
+      subscription.transactionId = transactionId;
+      subscription.status = 'pending';
+      subscription.amount = lockedAmount; // Always $99
+      subscription.currency = 'USD';
+      subscription.upiId = upiId;
       subscription.purchaseDate = new Date();
       await subscription.save();
-      
       
       return {
         success: true,
         status: 'pending',
         subscription: JSON.parse(JSON.stringify(subscription)),
-        message: 'Payment recorded. Waiting for confirmation...'
+        message: 'Payment recorded. Waiting for activation...'
       };
     }
     
-    // No existing subscription - create new one
-    // Create with 'pending' status - webhook will update to 'completed' if it fires
+    // Create new subscription with 'pending' status
     subscription = await Subscription.create({
       userId: clerkId,
       clerkId,
-      status: 'pending', // Start as pending, webhook updates to completed
-      amount: (session.amount_total || 9900) / 100,
-      currency: (session.currency || 'usd').toUpperCase(),
-      stripePaymentIntentId: paymentIntentId,
-      stripeCustomerId: session.customer as string | undefined,
+      status: 'pending',
+      amount: lockedAmount, // Always $99
+      currency: 'USD',
+      transactionId,
+      upiId,
       purchaseDate: new Date(),
     });
-    
-
     
     return {
       success: true,
       status: 'pending',
       subscription: JSON.parse(JSON.stringify(subscription)),
-      message: 'Payment recorded. Waiting for confirmation...'
+      message: 'Payment recorded. Waiting for activation...'
     };
-    
   } catch (error) {
-    console.error('Error ensuring subscription:', error);
+    console.error('Error processing payment:', error);
+    return {
+      success: false,
+      status: 'error',
+      error: 'Failed to process payment'
+    };
+  }
+}
+
+/**
+ * Verify payment from payment success page
+ * This is called when user returns from payment gateway
+ */
+export async function verifyPayment(transactionId: string, clerkId: string) {
+  try {
+    const connectDB = (await import('@/lib/mongodb')).default;
+    const Subscription = (await import('@/models/Subscription')).default;
+    
+    await connectDB();
+    
+    // Find subscription by transaction ID and clerk ID
+    const subscription = await Subscription.findOne({ 
+      transactionId,
+      clerkId 
+    });
+    
+    if (!subscription) {
+      return {
+        success: false,
+        status: 'error',
+        error: 'Payment record not found'
+      };
+    }
+    
+    return {
+      success: true,
+      status: subscription.status,
+      subscription: JSON.parse(JSON.stringify(subscription)),
+      message: subscription.status === 'completed'
+        ? 'Payment verified and activated'
+        : 'Payment pending activation'
+    };
+  } catch (error) {
+    console.error('Error verifying payment:', error);
     return {
       success: false,
       status: 'error',
@@ -212,4 +217,3 @@ export async function ensureSubscriptionFromSession(sessionId: string) {
     };
   }
 }
-

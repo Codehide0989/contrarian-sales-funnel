@@ -29,21 +29,21 @@ export default function CTAButton() {
       return;
     }
 
-    // User is signed in - Create Stripe checkout session
+    // User is signed in - Create payment session
     try {
       setLoading(true);
       
       const result = await createCheckoutSession();
       
       if (result.success && result.url) {
-        // Redirect to Stripe checkout page
+        // Redirect to payment gateway
         window.location.href = result.url;
       } else if (result.error?.includes('already have')) {
         // User already has subscription - go directly to dashboard
         router.push('/dashboard');
       } else {
         // Other error
-        alert(result.error || 'Failed to create checkout session');
+        alert(result.error || 'Failed to create payment session');
         setLoading(false);
       }
     } catch (error) {

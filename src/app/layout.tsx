@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Seller Financing Navigator - Contrarian Thinking",
-  description: "Learn how to buy businesses using seller financing",
+  title: "DevLearn - Contrarian Thinking",
+  description: "Your all-access learning platform for business acquisition and growth strategies",
 };
 
 export default function RootLayout({
@@ -27,10 +27,13 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
-        {children}
-      </body>
-    </html>
+        <body
+          className={`${geistSans.variable} ${geistMono.variable}`}
+          suppressHydrationWarning
+        >
+          {children}
+        </body>
+      </html>
     </ClerkProvider>
   );
 }

@@ -1,4 +1,4 @@
-# Contrarian Thinking - Course Platform
+# DevLearn - Course Platform
 
 A modern all-access course platform built with Next.js 16. Pay once ($99), get lifetime access to ALL courses.
 
@@ -8,7 +8,7 @@ A modern all-access course platform built with Next.js 16. Pay once ($99), get l
 - 💰 **$99 one-time payment** for lifetime all-access subscription
 - 🎓 Unlimited access to ALL courses (current & future)
 - 📺 Video course player (YouTube & Wistia support)
-- 💳 Secure Stripe payment integration
+- 💳 Secure UPI payment integration (ShopC2C Pay)
 - 📱 Responsive design
 - 🔐 Clerk authentication
 - 📊 Personal dashboard showing all courses
@@ -26,7 +26,7 @@ A modern all-access course platform built with Next.js 16. Pay once ($99), get l
 - **Language:** TypeScript
 - **Authentication:** Clerk
 - **Database:** MongoDB (Mongoose)
-- **Payments:** Stripe
+- **Payments:** ShopC2C Pay (UPI)
 - **Media:** Cloudinary (Next Cloudinary)
 - **Forms:** React Hook Form
 - **Styling:** Tailwind CSS v4
@@ -68,10 +68,10 @@ NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/dashboard
 # MongoDB
 MONGODB_URI=mongodb+srv://...
 
-# Stripe
-STRIPE_SECRET_KEY=sk_test_...
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
+# ShopC2C Pay (UPI Payment)
+SHOPC2C_API_KEY=YOUR_API_KEY_HERE
+MERCHANT_UPI_ID=merchant@upi
+MERCHANT_NAME=Course Platform
 
 # Cloudinary (for course thumbnails)
 # Get these from https://cloudinary.com/console
@@ -145,7 +145,7 @@ Detailed guides are available:
 
 - ✅ Server-side authentication checks
 - ✅ Role-based access control via Clerk metadata
-- ✅ Secure Stripe webhook handling
+- ✅ Secure UPI payment processing
 - ✅ MongoDB connection with authentication
 - ✅ Protected admin routes
 - ✅ CSRF protection via Next.js

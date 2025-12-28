@@ -9,8 +9,8 @@ import Footer from "@/components/home/Footer";
 
 export default function Home() {
   return (
-    <div className="page-wrapper">
-      <div className="main-wrapper bg-pattern">
+    <div className="page-wrapper" suppressHydrationWarning>
+      <div className="main-wrapper bg-pattern" suppressHydrationWarning>
         <HeroSection />
         <IntroSection />
         <SellerFinancingSection />

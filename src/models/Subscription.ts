@@ -9,8 +9,8 @@ export interface ISubscription extends Document {
   
   amount: number;
   currency: string;
-  stripePaymentIntentId: string; 
-  stripeCustomerId?: string;
+  transactionId: string; // UPI transaction ID
+  upiId?: string; // Customer UPI ID (VPA)
   
   // Dates
   purchaseDate: Date;
@@ -53,13 +53,13 @@ const SubscriptionSchema: Schema<ISubscription> = new Schema(
       type: String,
       default: 'USD',
     },
-    stripePaymentIntentId: {
+    transactionId: {
       type: String,
       required: true,
       unique: true, // Prevents duplicate payments
       index: true,
     },
-    stripeCustomerId: {
+    upiId: {
       type: String,
       index: true,
     },

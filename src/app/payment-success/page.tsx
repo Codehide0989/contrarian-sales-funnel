@@ -2,7 +2,7 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { ensureSubscriptionFromSession } from '@/actions/subscription';
+import { verifyPayment, processPaymentBackend } from '@/actions/subscription';
 import { useUser } from '@clerk/nextjs';
 
 function PaymentSuccessContent() {
@@ -10,45 +10,71 @@ function PaymentSuccessContent() {
   const router = useRouter();
   const { user, isLoaded } = useUser();
   const [status, setStatus] = useState<'checking' | 'completed' | 'pending' | 'error'>('checking');
-  const [sessionData, setSessionData] = useState<{
+  const [transactionData, setTransactionData] = useState<{
     amount: string;
     transactionId: string;
     date: string;
   }>({
-    amount: '$99.00',
-    transactionId: 'TXN123456789',
+    amount: '$99.00', // Locked amount - always $99
+    transactionId: '',
     date: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
   });
 
   useEffect(() => {
-    const sessionId = searchParams.get('session_id');
+    const transactionId = searchParams.get('transactionId') || searchParams.get('txnId') || searchParams.get('id');
+    const clerkId = searchParams.get('clerkId');
+    // Amount is locked to $99 - ignore any amount from URL params
+    const lockedAmount = '99';
     
     // Wait for Clerk to finish loading before checking user
     if (!isLoaded) {
       return;
     }
     
-    if (!sessionId || !user) {
+    // Use clerkId from URL params or current user
+    const userId = clerkId || user?.id;
+    
+    if (!transactionId || !userId) {
       setStatus('error');
       return;
     }
 
-    const verifyPayment = async () => {
-      // Step 1: Immediately create/ensure subscription record from Stripe session
-      const result = await ensureSubscriptionFromSession(sessionId);
+    const verifyPaymentStatus = async () => {
+      // First try to verify existing payment
+      let result = await verifyPayment(transactionId, userId);
+      
+      // If payment record doesn't exist, create it (payment was successful on gateway)
+      if (!result.success && result.error?.includes('not found')) {
+        // Create new subscription record for this payment with locked amount
+        const createResult = await processPaymentBackend(
+          userId,
+          lockedAmount, // Always $99
+          transactionId
+        );
+        
+        if (createResult.success) {
+          result = {
+            success: true,
+            status: createResult.status,
+            subscription: createResult.subscription,
+            message: createResult.message,
+          };
+        }
+      }
       
       if (!result.success) {
         setStatus('error');
         return;
       }
       
-      // Update transaction ID from session
-      setSessionData(prev => ({
+      // Update transaction data - always show $99.00
+      setTransactionData(prev => ({
         ...prev,
-        transactionId: sessionId.substring(0, 16).toUpperCase()
+        amount: '$99.00', // Locked amount
+        transactionId: transactionId.substring(0, 20).toUpperCase(),
       }));
       
-      // Step 2: Check the status
+      // Check the status
       if (result.status === 'completed') {
         setStatus('completed');
       } else if (result.status === 'pending') {
@@ -58,7 +84,7 @@ function PaymentSuccessContent() {
       }
     };
 
-    verifyPayment();
+    verifyPaymentStatus();
   }, [searchParams, user, router, isLoaded]);
 
   if (status === 'checking') {
@@ -95,20 +121,22 @@ function PaymentSuccessContent() {
           <div className="bg-gray-50 rounded-lg p-6 mb-8 space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-gray-600">Amount Paid</span>
-              <span className="text-gray-900 font-semibold">{sessionData.amount}</span>
+              <span className="text-gray-900 font-semibold">{transactionData.amount}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-gray-600">Transaction ID</span>
-              <span className="text-gray-900 font-semibold text-sm">{sessionData.transactionId}</span>
-            </div>
+            {transactionData.transactionId && (
+              <div className="flex justify-between items-center">
+                <span className="text-gray-600">Transaction ID</span>
+                <span className="text-gray-900 font-semibold text-sm">{transactionData.transactionId}</span>
+              </div>
+            )}
             <div className="flex justify-between items-center">
               <span className="text-gray-600">Date</span>
-              <span className="text-gray-900 font-semibold">{sessionData.date}</span>
+              <span className="text-gray-900 font-semibold">{transactionData.date}</span>
             </div>
             {status === 'pending' && (
               <div className="flex justify-between items-center">
                 <span className="text-gray-600">Status</span>
-                <span className="text-orange-500 font-semibold">Payment Pending!  Reviewing your payment.</span>
+                <span className="text-orange-500 font-semibold">Payment Pending! Reviewing your payment.</span>
               </div>
             )}
           </div>
@@ -140,7 +168,7 @@ function PaymentSuccessContent() {
         
         {/* Message */}
         <p className="text-gray-600 text-center mb-8">
-          We couldn&apos;t verify your payment. If your card was charged, please contact our support team.
+          We couldn&apos;t verify your payment. If payment was made, please contact our support team.
         </p>
 
         {/* Support Info */}

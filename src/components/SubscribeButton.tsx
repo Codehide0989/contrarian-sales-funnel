@@ -15,14 +15,14 @@ export default function SubscribeButton() {
       const result = await createCheckoutSession();
       
       if (result.success && result.url) {
-        // Redirect to Stripe checkout
+        // Redirect to payment gateway
         window.location.href = result.url;
       } else if (result.error?.includes('already have')) {
         // User already has subscription - go to dashboard
         router.push('/dashboard');
       } else {
         // Other error - show friendly message
-        alert(result.error || 'Failed to create checkout session');
+        alert(result.error || 'Failed to create payment session');
         setLoading(false);
       }
     } catch (error) {
